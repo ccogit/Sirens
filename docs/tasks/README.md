@@ -53,7 +53,7 @@ Netz, ohne GPU-Modelle und ohne neue Abhängigkeiten.
    ausführt; Fehler meldet er im Chat. Tests zu jeder Änderung.
 5. **Aktuell bleiben.** Regelmäßig `origin/main` in den Branch mergen (kein Force-Push, kein Rebase nach dem
    ersten Push), Konflikte selbst lösen.
-6. **Grenzen.** keine Audiodateien, Modellgewichte oder Downloads im Repo; kein Modell-Import im Paket sirens/; neue Live-Werkzeuge als eigene Module unter web/js plus Eintrag in web/js/signal_tools.js. Keine Secrets, keine echten Kundendaten. Nichts außerhalb des Umfangs ändern;
+6. **Grenzen.** keine Audiodateien, Modellgewichte oder Downloads im Repo; kein Modell-Import im Paket sirens/; neue Live-Werkzeuge als eigene Module unter web/js mit exportiertem Deskriptor werkzeug; gemeinsame Dateien (web/js/signal_tools.js, web/js/api.js, web/js/signal_art.js, web/index.html, web/style.css) pflegt der Coordinator. Keine Secrets, keine echten Kundendaten. Nichts außerhalb des Umfangs ändern;
    gemeinsame Dateien (diese Datei, Changelog, zentrale Konfiguration) pflegt der Coordinator. Auffälliges
    außerhalb des Umfangs steht in der Ergebnisdatei unter „Beobachtungen“.
 7. **Durcharbeiten.** Ohne Rückfrage ein Work item nach dem anderen. Bei einer echten Blockade die Annahme in
