@@ -10,6 +10,8 @@ import { productionAnsicht } from "./production.js";
 import { werkzeug as claudeMitspiel } from "./claude_mitspiel.js";
 import { werkzeug as spektralMalen } from "./spektral_malen.js";
 import { werkzeug as stemPlaneten } from "./stem_planeten.js";
+import { werkzeug as kameraDirigent } from "./kamera_dirigent.js";
+import { werkzeug as evolution } from "./evolution.js";
 
 // Gewähltes GPU-Profil des RTX Neural Lab; der Signal Room drosselt danach die Visualisierung.
 export const rtZustand = { profil: null };
@@ -121,6 +123,8 @@ export const werkzeuge = [
   claudeMitspiel,
   spektralMalen,
   stemPlaneten,
+  evolution,
+  kameraDirigent,
   {
     id: "auto", titel: "Auto-DJ & Endlos-Set", kurz: "Auto-DJ", gruppe: "Analyse",
     slogan: "NEVER\nSTOP.", sub: "Ein Set, das sich selbst weiterentwickelt.",
