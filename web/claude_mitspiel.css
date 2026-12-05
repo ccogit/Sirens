@@ -1,0 +1,17 @@
+/* Claude spielt mit */
+.claude-mitspiel { display: grid; gap: .6rem; margin-top: 1rem; min-width: 0; }
+.cm-kopf { display: flex; gap: .3rem 1rem; align-items: baseline; flex-wrap: wrap; }
+.cm-titel { color: var(--leise); font-size: .9rem; overflow-wrap: anywhere; }
+.cm-buehne { display: block; width: 100%; height: clamp(9rem, calc(100vh - 44rem), 24rem); border-radius: 18px; background: #0c1226; border: 1px solid var(--linie); }
+.cm-leiste { display: flex; gap: .4rem; flex-wrap: wrap; list-style: none; margin: 0; padding: 0; min-height: 2.2rem; align-items: center; }
+.cm-ereignis { display: inline-grid; place-items: center; min-width: 2.2rem; height: 2.2rem; padding: 0 .4rem; border-radius: 10px; border: 1px solid var(--linie); background: var(--mulde); font-family: monospace; font-size: 1rem; }
+.cm-ereignis.fehler { border-color: #ff8a7a; color: #ff8a7a; }
+.cm-ereignis.frage { border-color: #ffd479; color: #ffd479; }
+.cm-ereignis.fertig { border-color: #c7a4ff; color: #c7a4ff; }
+.cm-leer { color: var(--leise); font-size: .88rem; }
+.cm-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.cm-dichte { display: flex; gap: .7rem; align-items: center; font-size: .88rem; color: var(--leise); }
+.cm-dichte-balken { flex: 1; height: .6rem; border-radius: 99px; background: var(--mulde); border: 1px solid var(--linie); overflow: hidden; }
+.cm-dichte-fuellung { display: block; height: 100%; width: 0; background: var(--akzent); transition: width .3s; }
+.cm-tasten { display: flex; gap: .6rem; flex-wrap: wrap; }
+@media (prefers-reduced-motion: reduce) { .cm-dichte-fuellung { transition: none; } }

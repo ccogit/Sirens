@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
+from .claude_ereignisse import EreignisPuffer
 from .catalog import Katalog, bekannte_bewertungen, richtungswoerter
 from .beat import BeatCache
 from .config import LOOPBACK, umgebung
@@ -46,6 +47,7 @@ class App:
         self.aktionen.update(nachlauf=nach.start, anhoeren=nach.anhoeren, analyse=nach.analyse, studio=nach.studio, master=nach.master, ableton=nach.ableton,
                              cover=nach.cover, soundcloud=nach.soundcloud, textedit=nach.text_aendern,
                              version=nach.version)
+        self.claude_ereignisse = EreignisPuffer()
         self.starter = ClaudeStarter(cfg)
         self.beats = BeatCache(cfg)
         self.kick = KickTausch(cfg, umgebung())
@@ -208,6 +210,13 @@ class Handler(BaseHTTPRequestHandler):
             raise Ablehnung("invalid", "Die Anfrage enthält kein gültiges JSON.") from None
 
     def _lesen(self, pfad, query):
+        if pfad == "/api/claude/ereignisse":
+            try:
+                seit = int(query.get("seit", 0))
+            except ValueError:
+                raise Ablehnung("invalid", "„seit“ muss eine ganze Zahl sein.", "seit") from None
+            eintraege, nr = self.app.claude_ereignisse.seit(seit)
+            return self._json(200, {"ereignisse": eintraege, "nr": nr})
         app = self.app
         if pfad == "/api/health":
             return self._json(200, app.health(self.server.server_port))
@@ -259,6 +268,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def _schreiben(self, pfad, data):
         app = self.app
+        if self.command == "POST" and pfad == "/api/claude/ereignis":
+            eintrag = app.claude_ereignisse.aufnehmen(data)
+            return self._json(200, {"verworfen": True}) if eintrag is None else self._json(202, {"nr": eintrag["nr"]})
         if self.command == "POST" and pfad == "/api/stems/notes":
             if not isinstance(data, dict):
                 raise Ablehnung("invalid", "Die Notenanfrage muss ein Objekt sein.")
