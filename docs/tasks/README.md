@@ -8,17 +8,33 @@ Work items. Diese Datei beschreibt, was für **alle** Epics gilt.
 
 ## 1. Ausgangslage
 
-<Was gibt es heute? Welche Dateien, Klassen, Abläufe sind betroffen?>
+Sirens ist ein lokaler Dienst (Python 3.11, nur Standardbibliothek im Hauptprozess; Start `py -3.11 -m sirens serve`,
+Routen in `sirens/server.py`) mit einer Weboberfläche aus ES-Modulen ohne Build unter `web/js/`. Der **Signal Room**
+listet Live-Werkzeuge; jedes ist ein Eintrag (Deskriptor) im Array `werkzeuge` in `web/js/signal_tools.js` mit
+`mount()`, das `{ el, destroy }` liefert. Vorbilder: `web/js/spielwiese.js` mit `web/js/spiel_ton.js` (Song im
+Speicher, Web-Audio-Kette, Echtzeit-Verbiegen), `web/js/stems.js` (Stems über `/api/stems…`), `web/js/realtime/effects/fft.js`
+(Klasse `FFT`). Songs kommen über `api.katalog()` und `api.audioUrl(pfad)` aus `web/js/api.js`; gut bewertete Songs
+filtert `lieblingsDateien()` aus `web/js/logic.js`. DOM-Helfer `h()` in `web/js/dom.js`. JS-Tests: `tests/*.test.mjs`
+und `tests/realtime/*.test.mjs` mit `node:test`, nur für reine Logik ohne Browser.
 
 ## 2. Ziel
 
-<Was soll am Ende gelten? In zwei bis fünf Sätzen.>
+Neue, verspielte Live-Werkzeuge, mit denen man laufende Musik in Echtzeit verändert, während Claude arbeitet. Jedes
+Werkzeug ist ein eigenes Modul mit reiner, getesteter Logik und einer schlanken Oberfläche; es funktioniert ohne
+Netz, ohne GPU-Modelle und ohne neue Abhängigkeiten.
 
 ## 3. Feste Bedingungen (nicht ändern)
 
-- keine Audiodateien, Modellgewichte oder Downloads im Repo; kein Modell-Import im Paket sirens/; neue Live-Werkzeuge als eigene Module unter web/js plus Eintrag in web/js/signal_tools.js
+- keine Audiodateien, Modellgewichte oder Downloads im Repo; kein Modell-Import im Paket sirens/; keine neuen
+  Abhängigkeiten (kein npm, keine CDN-Skripte, keine pip-Pakete).
 - Keine Secrets, keine echten Kundendaten in Code, Tests oder Dokumentation.
-- <Was sonst nie angefasst wird.>
+- **Gemeinsame Dateien ändert kein Epic:** `web/js/signal_tools.js`, `web/js/signal_art.js`, `web/js/api.js`,
+  `web/index.html`, `web/style.css`, `README.md`. Jedes Werkzeug exportiert stattdessen aus seinem eigenen Modul
+  einen fertigen Deskriptor `werkzeug` (Felder wie die Einträge in `web/js/signal_tools.js`, `preview.zeichnen` aus
+  dem eigenen Modul) und bringt eigene Styles als eigene CSS-Datei mit, die das Modul selbst per `<link>` einhängt.
+  Die Registrierung im Signal Room übernimmt der Coordinator nach dem Merge.
+- Eigene API-Aufrufe direkt mit `fetch` im eigenen Modul, nicht in `web/js/api.js`.
+- Mikrofon- und Kamerabilder bleiben im Browser; nichts davon wird gespeichert oder gesendet.
 
 ## 4. Regeln für Contractors
 
@@ -57,8 +73,12 @@ Work items. Diese Datei beschreibt, was für **alle** Epics gilt.
 | blocked by | das Epic wartet auf ein anderes (Link „blocks“ in Jira) |
 | Contractor | externe KI, die ein Epic umsetzt |
 | Coordinator | schneidet, vergibt, prüft, merged und pflegt Jira |
-| <Begriff> | <Bedeutung> |
+| Signal Room | Übersicht der Live-Werkzeuge in der Weboberfläche (`web/js/live_lab.js`, Liste aus `web/js/signal_tools.js`) |
+| Deskriptor | Objekt, das ein Werkzeug im Signal Room beschreibt (`id`, `titel`, `kurz`, `gruppe`, `slogan`, `sub`, `kategorie`, `farbe`, `text`, `tags`, `voraussetzung`, `preview`, `mount`) |
 
 ## 6. Acceptance über alle Epics
 
-1. <Prüfbarer Zustand nach allen Epics.>
+1. Qualitätsbefehl grün; jedes neue Modul hat Node-Tests für seine reine Logik.
+2. Jedes Werkzeug lässt sich nach der Registrierung im Signal Room öffnen und schließen; `destroy()` stoppt Ton,
+   Kamera, Mikrofon, Timer und Animation vollständig (Coordinator prüft im Browser).
+3. Ohne Song, ohne Stems oder ohne Kamera zeigt das Werkzeug eine verständliche Meldung statt eines Fehlers.
