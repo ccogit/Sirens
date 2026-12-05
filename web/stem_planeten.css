@@ -1,0 +1,13 @@
+.sp-wurzel { display: grid; gap: 14px; padding: 8px 0; }
+.sp-setup { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.sp-setup label { display: grid; gap: 4px; font-size: .85rem; }
+.sp-setup select { min-width: 260px; }
+.sp-btn { padding: 8px 16px; border-radius: 6px; border: 1px solid #ffd166; background: #1b2118; color: #ffd166; cursor: pointer; font: inherit; }
+.sp-btn:disabled { opacity: .45; cursor: default; }
+.sp-btn:focus-visible, .sp-canvas:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.sp-progress { width: 220px; height: 10px; }
+.sp-status { flex-basis: 100%; margin: 0; color: #c9d3bf; }
+.sp-buehne { position: relative; width: 100%; aspect-ratio: 16 / 10; max-height: 70vh; min-height: 280px; background: #0b100c; border: 1px solid #2c3628; border-radius: 8px; overflow: hidden; }
+.sp-canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+.sp-canvas:active { cursor: grabbing; }
+.sp-hinweis { margin: 0; font-size: .85rem; color: #99a590; }
