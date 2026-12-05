@@ -20,61 +20,107 @@ export function frameZahl(laenge, { groesse, sprung }) {
   return Math.max(1, Math.ceil(Math.max(0, laenge - groesse) / sprung) + 1);
 }
 
+// Stückweise Rechnung: `schritt(msBudget)` rechnet höchstens so lange und liefert true, wenn fertig. So bleibt die
+// Oberfläche frei; `stft` und `istft` unten rechnen in einem Zug.
+const jetzt = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
+
+export class StftLauf {
+  constructor(samples, optionen = {}) {
+    const { groesse, sprung } = { ...STANDARD, ...optionen };
+    this.samples = samples; this.groesse = groesse; this.sprung = sprung;
+    this.baender = baenderZahl(groesse);
+    this.frames = frameZahl(samples.length, { groesse, sprung });
+    this.fft = fftFuer(groesse);
+    this.fenster = hannFenster(groesse);
+    this.betrag = new Float32Array(this.frames * this.baender);
+    this.phase = new Float32Array(this.frames * this.baender);
+    this.re = new Float64Array(groesse); this.im = new Float64Array(groesse);
+    this.naechster = 0;
+  }
+  get fertig() { return this.naechster >= this.frames; }
+  get fortschritt() { return this.naechster / this.frames; }
+  schritt(msBudget = Infinity) {
+    const { samples, groesse, sprung, baender, fenster, re, im, betrag, phase } = this;
+    const ende = jetzt() + msBudget;
+    while (this.naechster < this.frames) {
+      const f = this.naechster++;
+      const start = f * sprung;
+      for (let i = 0; i < groesse; i++) {
+        const s = start + i;
+        re[i] = s < samples.length ? samples[s] * fenster[i] : 0;
+        im[i] = 0;
+      }
+      this.fft.run(re, im);
+      const o = f * baender;
+      for (let b = 0; b < baender; b++) {
+        betrag[o + b] = Math.hypot(re[b], im[b]);
+        phase[o + b] = Math.atan2(im[b], re[b]);
+      }
+      if (jetzt() >= ende) break;
+    }
+    return this.fertig;
+  }
+  ergebnis() {
+    return { betrag: this.betrag, phase: this.phase, frames: this.frames, baender: this.baender, groesse: this.groesse, sprung: this.sprung };
+  }
+}
+
 // → { betrag, phase, frames, baender, groesse, sprung }; Feld-Layout: frame * baender + band
 export function stft(samples, optionen = {}) {
-  const { groesse, sprung } = { ...STANDARD, ...optionen };
-  const fft = fftFuer(groesse);
-  const baender = baenderZahl(groesse);
-  const frames = frameZahl(samples.length, { groesse, sprung });
-  const fenster = hannFenster(groesse);
-  const betrag = new Float32Array(frames * baender);
-  const phase = new Float32Array(frames * baender);
-  const re = new Float64Array(groesse), im = new Float64Array(groesse);
-  for (let f = 0; f < frames; f++) {
-    const start = f * sprung;
-    for (let i = 0; i < groesse; i++) {
-      const s = start + i;
-      re[i] = s < samples.length ? samples[s] * fenster[i] : 0;
-      im[i] = 0;
-    }
-    fft.run(re, im);
-    const o = f * baender;
-    for (let b = 0; b < baender; b++) {
-      betrag[o + b] = Math.hypot(re[b], im[b]);
-      phase[o + b] = Math.atan2(im[b], re[b]);
-    }
-  }
-  return { betrag, phase, frames, baender, groesse, sprung };
+  const lauf = new StftLauf(samples, optionen);
+  lauf.schritt();
+  return lauf.ergebnis();
 }
 
 // Overlap-Add mit Hann-Synthesefenster; normiert wird mit der Summe der quadrierten Fenster je Sample.
-export function istft(betrag, phase, { groesse = STANDARD.groesse, sprung = STANDARD.sprung, laenge } = {}) {
-  const fft = fftFuer(groesse);
-  const baender = baenderZahl(groesse);
-  const frames = betrag.length / baender;
-  const gesamt = (frames - 1) * sprung + groesse;
-  const fenster = hannFenster(groesse);
-  const summe = new Float64Array(gesamt), norm = new Float64Array(gesamt);
-  const re = new Float64Array(groesse), im = new Float64Array(groesse);
-  for (let f = 0; f < frames; f++) {
-    const o = f * baender;
-    for (let b = 0; b < baender; b++) {
-      const m = betrag[o + b], p = phase[o + b];
-      re[b] = m * Math.cos(p); im[b] = m * Math.sin(p);
-    }
-    im[0] = 0; im[baender - 1] = 0; // DC und Nyquist sind reell
-    for (let b = 1; b < baender - 1; b++) { re[groesse - b] = re[b]; im[groesse - b] = -im[b]; }
-    fft.run(re, im, true);
-    const start = f * sprung;
-    for (let i = 0; i < groesse; i++) {
-      summe[start + i] += re[i] * fenster[i];
-      norm[start + i] += fenster[i] * fenster[i];
-    }
+export class IstftLauf {
+  constructor(betrag, phase, { groesse = STANDARD.groesse, sprung = STANDARD.sprung, laenge } = {}) {
+    this.betrag = betrag; this.phase = phase; this.groesse = groesse; this.sprung = sprung;
+    this.baender = baenderZahl(groesse);
+    this.frames = betrag.length / this.baender;
+    this.gesamt = (this.frames - 1) * sprung + groesse;
+    this.laenge = laenge ?? this.gesamt;
+    this.fft = fftFuer(groesse);
+    this.fenster = hannFenster(groesse);
+    this.summe = new Float64Array(this.gesamt); this.norm = new Float64Array(this.gesamt);
+    this.re = new Float64Array(groesse); this.im = new Float64Array(groesse);
+    this.naechster = 0;
   }
-  const n = laenge ?? gesamt;
-  const aus = new Float32Array(n);
-  for (let i = 0; i < n && i < gesamt; i++) aus[i] = norm[i] > 1e-6 ? summe[i] / norm[i] : 0;
-  return aus;
+  get fertig() { return this.naechster >= this.frames; }
+  get fortschritt() { return this.naechster / this.frames; }
+  schritt(msBudget = Infinity) {
+    const { betrag, phase, groesse, sprung, baender, fenster, re, im, summe, norm } = this;
+    const ende = jetzt() + msBudget;
+    while (this.naechster < this.frames) {
+      const f = this.naechster++;
+      const o = f * baender;
+      for (let b = 0; b < baender; b++) {
+        const m = betrag[o + b], p = phase[o + b];
+        re[b] = m * Math.cos(p); im[b] = m * Math.sin(p);
+      }
+      im[0] = 0; im[baender - 1] = 0; // DC und Nyquist sind reell
+      for (let b = 1; b < baender - 1; b++) { re[groesse - b] = re[b]; im[groesse - b] = -im[b]; }
+      this.fft.run(re, im, true);
+      const start = f * sprung;
+      for (let i = 0; i < groesse; i++) {
+        summe[start + i] += re[i] * fenster[i];
+        norm[start + i] += fenster[i] * fenster[i];
+      }
+      if (jetzt() >= ende) break;
+    }
+    return this.fertig;
+  }
+  ergebnis() {
+    const aus = new Float32Array(this.laenge);
+    for (let i = 0; i < this.laenge && i < this.gesamt; i++) aus[i] = this.norm[i] > 1e-6 ? this.summe[i] / this.norm[i] : 0;
+    return aus;
+  }
+}
+
+export function istft(betrag, phase, optionen = {}) {
+  const lauf = new IstftLauf(betrag, phase, optionen);
+  lauf.schritt();
+  return lauf.ergebnis();
 }
 
 // ---- Maske --------------------------------------------------------------------------------------------------
