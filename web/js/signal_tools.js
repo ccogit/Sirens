@@ -7,6 +7,9 @@ import { stemSpiel } from "./stems.js";
 import { deckArt, morphArt, transitionArt, kickArt, stemArt } from "./signal_art.js";
 import { createLabShell } from "./realtime/shell.js";
 import { productionAnsicht } from "./production.js";
+import { werkzeug as claudeMitspiel } from "./claude_mitspiel.js";
+import { werkzeug as spektralMalen } from "./spektral_malen.js";
+import { werkzeug as stemPlaneten } from "./stem_planeten.js";
 
 // Gewähltes GPU-Profil des RTX Neural Lab; der Signal Room drosselt danach die Visualisierung.
 export const rtZustand = { profil: null };
@@ -115,6 +118,9 @@ export const werkzeuge = [
     preview: { label: "Signal Morph", links: "Organisch", rechts: "Experimentell", start: 45, zeichnen: morphArt },
     mount: () => ({ el: spielwiese(), destroy: spielAnhalten }),
   },
+  claudeMitspiel,
+  spektralMalen,
+  stemPlaneten,
   {
     id: "auto", titel: "Auto-DJ & Endlos-Set", kurz: "Auto-DJ", gruppe: "Analyse",
     slogan: "NEVER\nSTOP.", sub: "Ein Set, das sich selbst weiterentwickelt.",
