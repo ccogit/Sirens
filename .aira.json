@@ -1,0 +1,8 @@
+{
+  "jira": {
+    "project": "SIR"
+  },
+  "stack": "Python 3.11 (Standardbibliothek im Hauptprozess, Server sirens serve), ES-Module ohne Build unter web/js (Web Audio, WebGL), Node 24 für JS-Tests",
+  "quality": "py -3.11 -m unittest discover -s tests && node --test \"tests/*.test.mjs\" \"tests/realtime/*.test.mjs\"",
+  "rules": "keine Audiodateien, Modellgewichte oder Downloads im Repo; kein Modell-Import im Paket sirens/; neue Live-Werkzeuge als eigene Module unter web/js plus Eintrag in web/js/signal_tools.js"
+}
