@@ -254,8 +254,11 @@ export function mount() {
       bctx.beginPath(); bctx.arc(maus.echo * b, (1 - maus.filter) * hh, 14, 0, Math.PI * 2);
       bctx.fillStyle = "#ffd47988"; bctx.fill();
     } else if (!kameraAn) {
-      bctx.fillStyle = "#8fa0c8"; bctx.font = "16px sans-serif"; bctx.textAlign = "center";
-      bctx.fillText("Kamera einschalten oder die Maus hier bewegen", b / 2, hh / 2);
+      // Zwei Zeilen, Schrift nach Bühnenbreite: der Hinweis passt auch auf schmale Bühnen.
+      const groesse = Math.max(10, Math.min(16, Math.floor(b / 18)));
+      bctx.fillStyle = "#8fa0c8"; bctx.font = `${groesse}px sans-serif`; bctx.textAlign = "center";
+      bctx.fillText("Kamera einschalten", b / 2, hh / 2 - groesse * 0.7);
+      bctx.fillText("oder die Maus hier bewegen", b / 2, hh / 2 + groesse * 0.7);
     }
     for (const k of Object.keys(balken)) balken[k].style.width = `${Math.round(angewandt[k] * 100)}%`;
     const text = gestenText(spult ? "wischen" : eingefroren ? "stillhalten" : "fuehren");
