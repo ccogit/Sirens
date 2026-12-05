@@ -110,7 +110,7 @@ def sidechain(plan, path):
     data = bytearray(frames * 3)
     on = _pcm(4194304)
     for track in plan["tracks"]:
-        if track["patch"] == "tight_kick":
+        if track["patch"] in ("tight_kick", "reference_kick"):
             for event in track["events"]:
                 start = tick_to_sample(event["tick"], plan["bpm"])
                 count = min(480, frames - start)
@@ -234,7 +234,7 @@ def render_stems(plan, asset_manifest, run_dir, *, patches, backend=None, cache_
             else:
                 if backend is None:
                     raise ValueError("No verified instrument backend configured")
-                patch = _patch(patches, track)
+                patch = backend.patch(track) if hasattr(backend, "patch") else _patch(patches, track)
                 request = {"track": track, "patch": patch, "bpm": plan["bpm"],
                            "frames": frames, "seed": plan["seed"], "sample_rate": SAMPLE_RATE}
                 if isinstance(backend, WBWorker):

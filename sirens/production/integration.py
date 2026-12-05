@@ -2,6 +2,7 @@
 from pathlib import Path
 from uuid import uuid4
 import shutil
+import sys
 import tempfile
 import threading
 
@@ -90,9 +91,13 @@ class RealBackend:
 
     def stems(self, plan, assets, root, cancelled):
         from .instruments import WBWorker, render_stems
+        from .reference_song import ReferenceSynth
         options = self.options
         backend = None
-        if any(t["backend"] == "instrument" for t in plan["tracks"]):
+        instrument_patches = {t.get("patch") for t in plan["tracks"] if t["backend"] == "instrument"}
+        if instrument_patches and instrument_patches <= ReferenceSynth.voices:
+            backend = ReferenceSynth(cancelled)
+        elif instrument_patches:
             if not all(options.get(key) for key in
                        ("instrument_python", "amm_backend", "instrument_revision", "patches")):
                 raise ContractError("Configure the verified local instrument worker and patches")
@@ -103,9 +108,13 @@ class RealBackend:
 
     def mix(self, plan, stems, root, cancelled):
         from .mixing import mix
+        from .reference_song import ReferenceSynth
         options = self.options
+        worker = options.get("mix_python")
+        if not worker and any(stem["source"]["backend"] == ReferenceSynth.name for stem in stems["stems"]):
+            worker = umgebung().get("SIRENS_PRODUCTION_MIX_PYTHON") or sys.executable
         return mix(plan, stems, root, cancelled, ffmpeg=options.get("ffmpeg"),
-                   worker_python=options.get("mix_python"), amm_python=options.get("amm_python"),
+                   worker_python=worker, amm_python=options.get("amm_python"),
                    amm_root=options.get("amm_root"))
 
     def report(self, brief, plan, assets, stems, mix, root, cancelled):
@@ -259,6 +268,9 @@ class ProductionService:
                 raise ContractError("Technical report contains errors")
             result.update(validated=True, audio_url="/api/production/v1/audio?run=" + run_id,
                           report=report)
+            reference = safe_path(root, "reference.json")
+            if reference.is_file():
+                result["references"] = read_manifest(reference)
         return result
 
     @staticmethod
@@ -269,6 +281,31 @@ class ProductionService:
         if preview and not 30 <= expected_frames(plan) / 48000 <= 60:
             raise ContractError("Provide a validated 30–60 second preview plan")
 
+    def capabilities(self):
+        options = self.options_factory()
+        pilot = options.get("pilot")
+        if pilot is None:
+            return {"pilot_title": None}
+        brief, _, _ = self._prepare(pilot, "full")
+        return {"pilot_title": brief["title"]}
+
+    def _prepare(self, request, mode):
+        if not isinstance(request, dict):
+            raise ContractError("Die Produktionsdatei muss ein JSON-Objekt enthalten.")
+        if mode == "preview":
+            brief, plan = request.get("preview_brief"), request.get("preview_plan")
+            if brief is None:
+                brief, plan = request.get("brief"), request.get("plan")
+            self._validate(brief, plan, preview=True)
+            return brief, plan, None
+        brief, plan = request.get("brief"), request.get("plan")
+        preview_brief, preview_plan = request.get("preview_brief"), request.get("preview_plan")
+        self._validate(brief, plan)
+        self._validate(preview_brief, preview_plan, preview=True)
+        if any(preview_brief[k] != brief[k] for k in ("title", "seed", "bpm", "key")):
+            raise ContractError("Preview must belong to the same song and seed")
+        return brief, plan, (preview_brief, preview_plan)
+
     def start(self, request):
         if not isinstance(request, dict):
             raise ContractError("Provide a production request")
@@ -278,30 +315,35 @@ class ProductionService:
             raise ContractError("Invalid production mode")
         # A trusted operator can configure a prepared pilot for the simple UI.
         # Arbitrary prompts cannot be converted to a plan by the K02 lighthouse recipe.
-        if "brief" not in request:
-            pilot = options.get("pilot")
-            if not isinstance(pilot, dict):
-                raise ContractError("Configure a local prepared pilot brief and plans")
+        if not any(key in request for key in ("brief", "plan", "preview_brief", "preview_plan")):
+            from .reference_song import VARIANTS, prepare, reference_title
             prompt = request.get("prompt", "")
             if not isinstance(prompt, str):
                 raise ContractError("Provide a text prompt")
+            title = reference_title(prompt)
+            if title:
+                if len(title) > 300:
+                    raise ContractError("Der Referenztitel ist zu lang.")
+                variant = request.get("variant")
+                selected = request.get("reference_path")
+                if variant is not None and (not isinstance(variant, str) or variant not in VARIANTS):
+                    raise ContractError("Dieser Song-Typ ist nicht verfügbar.")
+                if selected is not None and not isinstance(selected, str):
+                    raise ContractError("Wähle eine Fassung aus dem Katalog.")
+                return self._submit(None, None, mode, options,
+                                    prepare=lambda check: prepare(self.cfg, title, options, mode, check,
+                                                                  selected=selected, variant=variant))
+            pilot = options.get("pilot")
+            if not isinstance(pilot, dict):
+                if prompt.strip():
+                    raise ContractError("Gib eine Katalogreferenz im Format „wie Songtitel“ ein.")
+                raise ContractError("Kein Pilot konfiguriert. Wähle eine vorbereitete Produktionsdatei.")
             brief = pilot.get("brief", {})
             if prompt.strip() and prompt.strip() not in (brief.get("title"), brief.get("style")):
                 raise ContractError("Provide an agent-authored plan for this new prompt")
             request = {**pilot, "mode": mode}
-        if mode == "preview":
-            brief, plan = request.get("preview_brief"), request.get("preview_plan")
-            if brief is None:
-                brief, plan = request.get("brief"), request.get("plan")
-            self._validate(brief, plan, preview=True)
-            return self._submit(brief, plan, mode, options)
-        brief, plan = request.get("brief"), request.get("plan")
-        preview_brief, preview_plan = request.get("preview_brief"), request.get("preview_plan")
-        self._validate(brief, plan)
-        self._validate(preview_brief, preview_plan, preview=True)
-        if any(preview_brief[k] != brief[k] for k in ("title", "seed", "bpm", "key")):
-            raise ContractError("Preview must belong to the same song and seed")
-        return self._submit(brief, plan, mode, options, preview=(preview_brief, preview_plan))
+        brief, plan, preview = self._prepare(request, mode)
+        return self._submit(brief, plan, mode, options, preview=preview)
 
     def revise(self, request):
         if not isinstance(request, dict):
@@ -325,7 +367,7 @@ class ProductionService:
         self._validate(brief, plan)
         return self._submit(brief, plan, "full", options, parent=parent)
 
-    def _submit(self, brief, plan, mode, options, *, parent=None, preview=None):
+    def _submit(self, brief, plan, mode, options, *, parent=None, preview=None, prepare=None):
         from .runner import Runner
         with self.lock:
             if self.active is not None and self.store.inspect(self.active)["status"] in ("queued", "running"):
@@ -333,14 +375,24 @@ class ProductionService:
             store = self.store
             runner = Runner(self.cfg, self.backend_factory(self.cfg, options))
             run_id, root = store.create(parent)
-            write_json_atomic(root / "brief.json", brief)
-            write_json_atomic(root / "plan.json", plan)
+            if prepare is None:
+                write_json_atomic(root / "brief.json", brief)
+                write_json_atomic(root / "plan.json", plan)
             self.active = run_id
 
             def work():
+                nonlocal brief, plan, preview
                 def check():
                     store.check_cancel(run_id)
                 try:
+                    if prepare is not None:
+                        check()
+                        store.status(run_id, "running", "reference", 0)
+                        (brief, plan, preview), profile = prepare(check)
+                        self._validate(brief, plan, preview=mode == "preview")
+                        if preview is not None:
+                            self._validate(*preview, preview=True)
+                        write_json_atomic(root / "reference.json", profile)
                     if preview is not None:
                         check()
                         store.status(run_id, "running", "preview", 0)
@@ -357,8 +409,10 @@ class ProductionService:
                 except Cancelled:
                     store.status(run_id, "cancelled", "prepare")
                 except Exception as exc:
-                    if store.inspect(run_id)["status"] in ("queued", "running"):
-                        store.status(run_id, "failed", "prepare", error=type(exc).__name__)
+                    state = store.inspect(run_id)
+                    if state["status"] in ("queued", "running"):
+                        message = str(exc) if isinstance(exc, ContractError) else type(exc).__name__
+                        store.status(run_id, "failed", state["stage"] or "prepare", error=message)
                 finally:
                     with self.lock:
                         if self.active == run_id:
@@ -421,6 +475,16 @@ def dispatch(handler, path, query, data=None):
     action = path.removeprefix("/api/production/v1/")
     try:
         if handler.command == "GET":
+            if action == "capabilities":
+                return handler._json(200, service.capabilities())
+            if action == "discover":
+                from ..catalog import bekannte_bewertungen
+                from .reference_song import discovery
+                app = handler.app
+                favorites = {vote["pfad"] for order in app.store.list()
+                             for vote in order.get("bewertungen", []) if vote.get("favorit")}
+                tree = app.katalog.baum(bekannte_bewertungen(app.cfg, app.store))
+                return handler._json(200, discovery(tree, favorites))
             if action == "status":
                 return handler._json(200, service.status(query.get("run")))
             if action == "audio":

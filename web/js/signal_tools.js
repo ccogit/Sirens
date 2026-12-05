@@ -49,7 +49,8 @@ function productionSession() {
     try {
       while (!signal.aborted) {
         const result = await request("status?run=" + encodeURIComponent(active), signal);
-        message.textContent = result.stage || result.status;
+        message.textContent = result.stage === "reference" ? "Katalogreferenz wird analysiert …" :
+          result.stage || result.status;
         if (result.status === "succeeded") return result;
         if (["failed", "cancelled"].includes(result.status)) {
           throw new Error(result.error?.next_action || result.error || "Produktion abgebrochen");
@@ -64,6 +65,8 @@ function productionSession() {
   }
   const tool = productionAnsicht({ api: {
     mode: "real",
+    capabilities: signal => request("capabilities", signal),
+    discover: signal => request("discover", signal),
     create: (data, signal) => run("start", data, signal),
     revise: (id, text, signal) => run("revise", { run: id, text }, signal),
     exportAbleton: (id, signal) => request("ableton-export", signal, { run: id }),
@@ -93,7 +96,7 @@ export const werkzeuge = [
     id: "production", titel: "Production Engine", kurz: "Production", gruppe: "Sound Design",
     slogan: "CREATE\nA SONG.", sub: "Produzieren, anhören und optional in Ableton bearbeiten.",
     kategorie: "OFFLINE / PRODUCTION", farbe: "#8eb8ff",
-    text: "Nutze lokal vorbereitete Songpläne und vorhandene Instrumente, Assets und Mix-Adapter.",
+    text: "Erstelle einen instrumentalen Song anhand einer Katalogreferenz oder eines vorbereiteten Songplans.",
     tags: ["OFFLINE", "PREVIEW", "ABLETON"], voraussetzung: "LOKAL · konfigurierte Produktionsadapter",
     mount: productionSession,
   },

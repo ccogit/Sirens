@@ -27,7 +27,7 @@ class IntegrationTests(unittest.TestCase):
         backend = integration.RealBackend(self.cfg, {})
         self.assertFalse(hasattr(backend, "revision"))
         with patch("sirens.production.mixing.mix", return_value={"ok": True}) as mix:
-            self.assertEqual(backend.mix({}, {}, self.cfg.data_dir, lambda: None), {"ok": True})
+            self.assertEqual(backend.mix({}, {"stems": []}, self.cfg.data_dir, lambda: None), {"ok": True})
             mix.assert_called_once()
 
     def test_unfinished_or_invalid_run_cannot_export(self):
@@ -41,6 +41,19 @@ class IntegrationTests(unittest.TestCase):
         backend = integration.RealBackend(self.cfg, {})
         with self.assertRaises(ContractError):
             backend.stems({"tracks": [{"backend": "instrument"}]}, {}, self.cfg.data_dir, lambda: None)
+
+    def test_reference_variants_fit_preview_and_full_timelines(self):
+        from sirens.production.reference_song import VARIANTS, build
+        analysis = {"bpm": 125.974, "duration": 165,
+                    "timeline": [{"energie": .4, "impuls": .7, "helligkeit": .8}]}
+        for variant in VARIANTS:
+            with self.subTest(variant=variant):
+                brief, plan, preview = build("Reference", "test", analysis, 17, "full", variant)
+                integration.ProductionService._validate(brief, plan)
+                integration.ProductionService._validate(*preview, preview=True)
+                for track in plan["tracks"]:
+                    for event, following in zip(track["events"], track["events"][1:]):
+                        self.assertLessEqual(event["tick"] + event["duration_ticks"], following["tick"])
 
 
     def test_service_create_preview_full_revision_and_exports(self):
@@ -88,10 +101,12 @@ class IntegrationTests(unittest.TestCase):
         preview = deepcopy(plan)
         preview["total_bars"] = preview["sections"][0]["bars"] = 15
         preview_brief = dict(brief, target_seconds=30)
+        pilot = dict(brief=brief, plan=plan, preview_brief=preview_brief, preview_plan=preview)
+        options = {"pilot": pilot}
         service = integration.ProductionService(self.cfg, backend_factory=lambda *_: FastBackend(),
-                                                options_factory=lambda: {})
-        first = self.wait(service, service.start(dict(brief=brief, plan=plan, mode="full",
-                                 preview_brief=preview_brief, preview_plan=preview))["run_id"])
+                                                options_factory=lambda: options)
+        self.assertEqual(service.capabilities(), {"pilot_title": brief["title"]})
+        first = self.wait(service, service.start({"mode": "full"})["run_id"])
         self.assertEqual(first["status"], "succeeded")
         self.assertTrue(first["validated"])
         root = service.store.get(first["run_id"])

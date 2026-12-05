@@ -1,7 +1,50 @@
-.production-session { display: grid; gap: .75rem; max-width: 44rem; margin-inline: auto; }
+.production-session { display: grid; gap: 1rem; width: 100%; max-width: 66rem; margin-inline: auto; }
 .production-session textarea { min-height: 4rem; resize: vertical; font: inherit; color: inherit; background: transparent; }
 .production-session audio { width: 100%; }
 .production-session [hidden] { display: none !important; }
 .production-session pre { white-space: pre-wrap; overflow-wrap: anywhere; }
-.production-session [role="alert"]:empty { display: none; }
+.production-session [role="alert"]:empty, .production-session [role="status"]:empty { display: none; }
 .production-session button:disabled { opacity: .55; }
+.production-session h2, .production-session h3, .production-session p { margin: 0; }
+.production-discovery { display: grid; gap: .85rem; min-width: 0; }
+.production-favorites {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: clamp(8.5rem, 19%, 11rem);
+  gap: .65rem;
+  overflow-x: auto;
+  padding: 2px 2px .65rem;
+  scroll-snap-type: x proximity;
+}
+.production-session .production-favorite, .production-ideas button {
+  display: grid;
+  align-content: start;
+  gap: .35rem;
+  min-width: 0;
+  padding: .75rem;
+  text-align: left;
+  white-space: normal;
+  color: inherit;
+  background: #1b212c;
+  border: 1px solid #363f50;
+  border-radius: .4rem;
+}
+.production-session .production-favorite { scroll-snap-align: start; }
+.production-favorite img {
+  width: 100%;
+  aspect-ratio: 1.65;
+  object-fit: cover;
+  border-radius: .2rem;
+  background: #2c3548;
+}
+.production-favorite small, .production-ideas small { color: #aebed8; }
+.production-favorite strong, .production-ideas small { overflow-wrap: anywhere; }
+.production-session button[aria-pressed="true"] { border-color: #9ebeff; background: #293854; }
+.production-session button:focus-visible { outline: 2px solid #9ebeff; outline-offset: 2px; }
+.production-idea-header, .production-actions { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; }
+.production-idea-header { justify-content: space-between; }
+.production-ideas { display: grid; gap: .65rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }
+.production-ideas span { color: #e0e6f1; font-size: .85em; }
+.production-actions button { flex: 1 1 12rem; padding: .65rem 1rem; }
+.production-actions button:first-child { border: 1px solid #9ebeff; background: #9ebeff; color: #111927; }
+.production-discovery audio { max-width: 30rem; }
