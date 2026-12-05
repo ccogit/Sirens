@@ -1,0 +1,14 @@
+/* Kamera-Dirigent */
+.kamera-dirigent { display: grid; gap: .6rem; margin-top: 1rem; min-width: 0; }
+.kd-kopf { display: flex; gap: .3rem 1rem; align-items: baseline; flex-wrap: wrap; }
+.kd-titel { color: var(--leise); font-size: .9rem; overflow-wrap: anywhere; }
+.kd-rahmen { position: relative; width: 100%; max-width: 40rem; aspect-ratio: 4 / 3; border-radius: 18px; overflow: hidden; background: #0c1226; border: 1px solid var(--linie); }
+.kd-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); filter: brightness(.55) saturate(.8); }
+.kd-buehne { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.kd-geste { margin: 0; padding: .35rem .7rem; border-radius: 10px; border: 1px solid #ffd479; color: #ffd479; font-weight: 600; justify-self: start; }
+.kd-balken-feld { display: grid; gap: .35rem; max-width: 40rem; }
+.kd-balken { display: grid; grid-template-columns: 4.5rem 1fr; gap: .7rem; align-items: center; font-size: .88rem; color: var(--leise); }
+.kd-spur { height: .6rem; border-radius: 99px; background: var(--mulde); border: 1px solid var(--linie); overflow: hidden; }
+.kd-fuellung { display: block; height: 100%; width: 0; background: var(--akzent); }
+.kd-tasten { display: flex; gap: .6rem; flex-wrap: wrap; }
+.kd-privat { margin: 0; }
